@@ -1,0 +1,55 @@
+//@version=5
+indicator("Repetitive Patterns - Fractal Breakout Strategy", overlay=true)
+
+// Inputs
+fractalPeriod = input.int(2, title="Fractal Period", minval=1, tooltip="Number of bars on each side of the fractal pivot.")
+emaPeriod = input.int(200, title="Trend Filter EMA Period", minval=1, tooltip="Period for the Exponential Moving Average used to filter trend direction.")
+
+// Trend Filter
+emaValue = ta.ema(close, emaPeriod)
+plot(emaValue, color=color.blue, title="Trend EMA", linewidth=2)
+
+// Fractal Logic
+// Up Fractal: High is higher than 'fractalPeriod' bars before and after.
+// Down Fractal: Low is lower than 'fractalPeriod' bars before and after.
+// Note: We use offset=-fractalPeriod in plotshape because the fractal is identified 'fractalPeriod' bars ago.
+
+// Check if the high at [fractalPeriod] is the highest in the range
+isUpFractal = high[fractalPeriod] == ta.highest(high, 2 * fractalPeriod + 1)
+isDownFractal = low[fractalPeriod] == ta.lowest(low, 2 * fractalPeriod + 1)
+
+// Store the most recent fractal levels
+var float upperLevel = na
+var float lowerLevel = na
+
+// Update levels when a new fractal is confirmed
+if isUpFractal
+    upperLevel := high[fractalPeriod]
+
+if isDownFractal
+    lowerLevel := low[fractalPeriod]
+
+// Plot Recent Fractal Levels
+// We use `line.new` to draw lines if desired, or just plot the values.
+// For simplicity in an indicator, we can plot the levels as a stepped line.
+plot(upperLevel, title="Upper Resistance", color=color.new(color.green, 50), linewidth=1, style=plot.style_stepline)
+plot(lowerLevel, title="Lower Support", color=color.new(color.red, 50), linewidth=1, style=plot.style_stepline)
+
+// Plot Fractal Shapes
+plotshape(isUpFractal, title="Up Fractal", style=shape.triangleup, location=location.abovebar, color=color.green, offset=-fractalPeriod, size=size.small)
+plotshape(isDownFractal, title="Down Fractal", style=shape.triangledown, location=location.belowbar, color=color.red, offset=-fractalPeriod, size=size.small)
+
+// Entry Conditions
+// Buy: Price closes above the most recent Upper Level AND Price is above the EMA Trend
+longCondition = ta.crossover(close, upperLevel) and close > emaValue
+
+// Sell: Price closes below the most recent Lower Level AND Price is below the EMA Trend
+shortCondition = ta.crossunder(close, lowerLevel) and close < emaValue
+
+// Plot Signals
+plotshape(longCondition, title="Buy Signal", style=shape.labelup, location=location.belowbar, color=color.green, text="BUY", textcolor=color.white, size=size.normal)
+plotshape(shortCondition, title="Sell Signal", style=shape.labeldown, location=location.abovebar, color=color.red, text="SELL", textcolor=color.white, size=size.normal)
+
+// Alerts
+alertcondition(longCondition, title="Buy Alert", message="Buy Signal Detected: Price broke above resistance in uptrend.")
+alertcondition(shortCondition, title="Sell Alert", message="Sell Signal Detected: Price broke below support in downtrend.")
